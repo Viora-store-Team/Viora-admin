@@ -167,7 +167,8 @@ test("server field error shows under the link field", async ({ page }) => {
 });
 
 const imageUrl = "https://media.vioragaza.com/platform/a.jpg";
-const uploadUrl = "https://uploads.example.test/broadcast.jpg";
+// لازم يطابق connect-src بالـ CSP (r2.cloudflarestorage.com) وإلا المتصفح بيمنع الـ PUT
+const uploadUrl = "https://viora-test.r2.cloudflarestorage.com/broadcast.jpg";
 const imageFile = {
   name: "broadcast.png", mimeType: "image/png",
   buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64"),
@@ -181,10 +182,19 @@ async function mockImageUpload(page: Page, beforePut?: () => Promise<void>) {
     await route.fulfill({ json: { success: true, uploadUrl, url: imageUrl,
       headers: { "Content-Type": body.contentType } } });
   });
+  // الـ PUT لدومين تاني: المتصفح بيبعت preflight (OPTIONS) أول، والردّين لازم يحملوا CORS
+  const cors = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "PUT",
+    "Access-Control-Allow-Headers": "Content-Type",
+  };
   await page.route(uploadUrl, async (route) => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: cors, body: "" });
+    }
     expect(route.request().method()).toBe("PUT");
     await beforePut?.();
-    await route.fulfill({ status: 200, body: "" });
+    await route.fulfill({ status: 200, headers: cors, body: "" });
   });
 }
 
@@ -269,5 +279,5 @@ test("server image field error is shown under the image control", async ({ page 
   await page.goto("/broadcasts");
   await fillBroadcast(page);
   await page.getByRole("button", { name: "مراجعة وإرسال" }).click();
-  await expect(page.getByRole("alert")).toContainText("الصورة أكبر من 1 ميجا");
+  await expect(page.getByRole("alert").filter({ hasText: "الصورة أكبر من 1 ميجا" })).toBeVisible();
 });

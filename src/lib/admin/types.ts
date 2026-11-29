@@ -1049,7 +1049,8 @@ export interface BroadcastPreview {
   recipients: number;
   devices: number;
   notFoundEmails: string[];
-  noDeviceEmails: string[];
+  /** غايب بردود السيرفر الأقدم من صورة الإشعار */
+  noDeviceEmails?: string[];
   target: { type: "product" | "store"; id: number; name: string } | null;
 }
 

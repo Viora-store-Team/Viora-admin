@@ -331,11 +331,11 @@ export default function AdminBroadcastsPage() {
                 <span className="ltr-nums font-bold">{formatNumber(preview.devices)}</span> جهاز
               </p>
               {preview.target && <p>{targetText(preview.target)}</p>}
-              {preview.noDeviceEmails.length > 0 && (
+              {(preview.noDeviceEmails ?? []).length > 0 && (
                 <div role="note" className="rounded-xl bg-warning-soft p-3 text-warning">
                   <p className="font-bold">{t.admin.broadcasts.noDeviceEmails}</p>
                   <ul dir="ltr" className="mt-1 list-inside list-disc text-xs">
-                    {preview.noDeviceEmails.map((email) => <li key={email}>{email}</li>)}
+                    {(preview.noDeviceEmails ?? []).map((email) => <li key={email}>{email}</li>)}
                   </ul>
                 </div>
               )}
