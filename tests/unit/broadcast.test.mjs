@@ -11,10 +11,34 @@ import {
   parseEmails,
   serverBroadcastErrors,
 } from "../../src/lib/admin/broadcast.ts";
+import * as broadcast from "../../src/lib/admin/broadcast.ts";
 
 function form(over = {}) {
-  return { title: "متجر جديد", body: "تصفح منتجاته", audience: "ALL", emails: "", link: "", ...over };
+  return { title: "متجر جديد", body: "تصفح منتجاته", audience: "ALL", emails: "", link: "", imageUrl: "", ...over };
 }
+
+test("imageUrl is trimmed and omitted when blank", () => {
+  const url = "https://media.vioragaza.com/platform/a.jpg";
+  assert.equal(buildBroadcastBody(form({ imageUrl: ` ${url} ` })).body.imageUrl, url);
+  for (const imageUrl of ["", "  "]) {
+    assert.equal("imageUrl" in buildBroadcastBody(form({ imageUrl })).body, false);
+  }
+});
+
+test("image errors and no-device recipients use the API contract", () => {
+  assert.deepEqual(serverBroadcastErrors({ success: false, status: 400,
+    errors: { imageUrl: "الصورة أكبر من 1 ميجا" } }).fields,
+  { imageUrl: "الصورة أكبر من 1 ميجا" });
+  assert.equal(serverBroadcastErrors({ success: false, status: 422,
+    errorCode: "BROADCAST_NO_RECIPIENTS" }).general, "لا يوجد أجهزة مفعّلة لهذا الاستهداف");
+});
+
+test("fitWithin shrinks proportionally without enlarging", () => {
+  assert.equal(broadcast.BROADCAST_IMAGE_MAX_BYTES, 1048576);
+  assert.deepEqual(broadcast.fitWithin(2048, 1024), { width: 1024, height: 512 });
+  assert.deepEqual(broadcast.fitWithin(800, 600), { width: 800, height: 600 });
+  assert.deepEqual(broadcast.fitWithin(1200, 2400, 600), { width: 600, height: 1200 });
+});
 
 test("parseEmails splits, lowercases and dedupes", () => {
   assert.deepEqual(parseEmails("A@x.com, b@y.com\nA@X.com  c@z.com;"), ["a@x.com", "b@y.com", "c@z.com"]);
