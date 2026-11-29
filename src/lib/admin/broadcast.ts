@@ -6,6 +6,12 @@ import type { ApiResponse } from "../api";
 import type { Broadcast, BroadcastAudience, BroadcastBody } from "./types";
 
 export const BROADCAST_LIMITS = { title: 100, body: 300, emails: 500 } as const;
+export const BROADCAST_IMAGE_MAX_BYTES = 1048576;
+
+export function fitWithin(width: number, height: number, maxWidth = 1024): { width: number; height: number } {
+  const scale = Math.min(1, maxWidth / width);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
 export const SHARE_LINK_HOST = "link.vioragaza.com";
 
 export const AUDIENCE_LABELS: Record<BroadcastAudience, string> = {
@@ -23,7 +29,10 @@ export const BROADCAST_MESSAGES = {
   emailsRequired: "أضف إيميلاً واحداً على الأقل",
   emailsMax: `الحد الأقصى ${BROADCAST_LIMITS.emails} إيميل`,
   link: "الرابط لازم يكون رابط مشاركة لمتجر أو منتج من التطبيق",
-  noRecipients: "لا يوجد زبائن مطابقون لهذا الاستهداف",
+  noRecipients: "لا يوجد أجهزة مفعّلة لهذا الاستهداف",
+  pushOnly: "الإشعار بيوصل كإشعار على الجهاز فقط، وما بيظهر بقائمة إشعارات التطبيق.",
+  noDeviceEmails: "هالإيميلات ما عندها جهاز مفعّل وما رح يوصلها الإشعار:",
+  imageTooLarge: "الصورة أكبر من 1 ميجا",
 } as const;
 
 export interface BroadcastForm {
@@ -32,9 +41,10 @@ export interface BroadcastForm {
   audience: BroadcastAudience;
   emails: string;
   link: string;
+  imageUrl: string;
 }
 
-export type BroadcastField = "title" | "body" | "audience" | "emails" | "link";
+export type BroadcastField = "title" | "body" | "audience" | "emails" | "link" | "imageUrl";
 export type BroadcastFormErrors = Partial<Record<BroadcastField, string>>;
 
 /** يفكّ نصاً (فواصل/مسافات/أسطر)، يقصّ ويصغّر الأحرف ويشيل التكرار. */
@@ -72,6 +82,7 @@ export function buildBroadcastBody(
   const title = form.title.trim();
   const body = form.body.trim();
   const link = form.link.trim();
+  const imageUrl = form.imageUrl.trim();
   if (!title) errors.title = BROADCAST_MESSAGES.title;
   if (!body) errors.body = BROADCAST_MESSAGES.body;
   if (link && !isShareLink(link)) errors.link = BROADCAST_MESSAGES.link;
@@ -93,11 +104,12 @@ export function buildBroadcastBody(
       audience: form.audience,
       ...(form.audience === "EMAILS" ? { emails } : {}),
       ...(link ? { link } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
     },
   };
 }
 
-const FIELDS: BroadcastField[] = ["title", "body", "audience", "emails", "link"];
+const FIELDS: BroadcastField[] = ["title", "body", "audience", "emails", "link", "imageUrl"];
 
 /** أخطاء السيرفر لكل حقل (نصوص `errors`)، و`BROADCAST_NO_RECIPIENTS` برسالته. */
 export function serverBroadcastErrors(res: ApiResponse): {

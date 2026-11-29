@@ -1035,6 +1035,7 @@ export interface Broadcast {
   title: string;
   body: string;
   link: string | null;
+  imageUrl: string | null;
   audience: BroadcastAudience;
   emails: string[];
   recipients: number;
@@ -1048,6 +1049,8 @@ export interface BroadcastPreview {
   recipients: number;
   devices: number;
   notFoundEmails: string[];
+  /** غايب بردود السيرفر الأقدم من صورة الإشعار */
+  noDeviceEmails?: string[];
   target: { type: "product" | "store"; id: number; name: string } | null;
 }
 
@@ -1058,4 +1061,5 @@ export interface BroadcastBody {
   audience: BroadcastAudience;
   emails?: string[];
   link?: string;
+  imageUrl?: string;
 }
