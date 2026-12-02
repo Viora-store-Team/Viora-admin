@@ -6,6 +6,7 @@ import {
   Banknote,
   Check,
   CircleAlert,
+  Copy,
   Info,
   Percent,
   Receipt,
@@ -452,7 +453,7 @@ export default function FinancePage() {
                       <Tr key={store.storeId}>
                         <Td className="font-bold text-heading">{store.storeName || `متجر #${store.storeId}`}</Td>
                         <Td className="font-bold text-heading">{money(store.outstanding)}</Td>
-                        <Td className="text-xs text-text-secondary">{store.payoutAccounts && store.payoutAccounts.length > 0 ? <span className="flex flex-col gap-1">{store.payoutAccounts.map((account) => <span key={String(account.method)}>{accountSummary(account)}</span>)}</span> : <span className="inline-flex items-center gap-1.5 text-warning"><CircleAlert className="size-3.5" />لم يضف المتجر وسيلة استلام</span>}</Td>
+                        <Td className="text-xs text-text-secondary">{store.payoutAccounts && store.payoutAccounts.length > 0 ? <div className="flex min-w-[220px] flex-col gap-2">{store.payoutAccounts.map((account) => <PayoutAccountDetails key={String(account.method)} account={account} compact />)}</div> :<span className="inline-flex items-center gap-1.5 text-warning"><CircleAlert className="size-3.5" />لم يضف المتجر وسيلة استلام</span>}</Td>
                         <Td><Button size="sm" disabled={value(store.outstanding) === null || (value(store.outstanding) ?? 0) <= 0 || !store.payoutAccounts?.length || busy === `payout-${store.storeId}`} onClick={() => openPayout(store)} icon={<ArrowLeftRight className="size-4" />}>{busy === `payout-${store.storeId}` ? "جارٍ التسجيل…" : "تسجيل التحويل"}</Button></Td>
                       </Tr>
                     ))}
@@ -522,7 +523,19 @@ export default function FinancePage() {
             {(payoutTarget.payoutAccounts ?? []).length === 0 ? (
               <p className="mb-4 text-xs leading-5 text-text-secondary">التسجيل بانتظار ما يضيف المتجر طريقة استلام.</p>
             ) : (
-              <div className="mb-5"><Select id="payout-method" label="طريقة التحويل" value={payoutMethod} onChange={setPayoutMethod} placeholder={(payoutTarget.payoutAccounts ?? []).length > 1 ? "اختاري الطريقة" : undefined} options={(payoutTarget.payoutAccounts ?? []).map((account) => ({ value: String(account.method ?? ""), label: accountSummary(account) }))} /></div>
+              <>
+                <div className="mb-4"><Select id="payout-method" label="طريقة التحويل" value={payoutMethod} onChange={setPayoutMethod} placeholder={(payoutTarget.payoutAccounts ?? []).length > 1 ? "اختاري الطريقة" : undefined} options={(payoutTarget.payoutAccounts ?? []).map((account) => ({ value: String(account.method ?? ""), label: accountSummary(account) }))} /></div>
+                <div className="mb-5">
+                  <h3 className="mb-2 text-xs font-bold text-text-secondary">وسائل الاستلام اللي أضافها المتجر</h3>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(payoutTarget.payoutAccounts ?? []).map((account) => (
+                      <div key={String(account.method)} className={`rounded-xl ${String(account.method) === payoutMethod ? "ring-2 ring-primary" : ""}`}>
+                        <PayoutAccountDetails account={account} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
         </Modal>
       )}
@@ -537,7 +550,9 @@ export default function FinancePage() {
         <Modal open onClose={() => setPayoutDetail(null)} title={`تحويل رقم #${payoutDetail.id}`} size="md" labelledById="payout-detail-title">
             <div className="mb-5 flex items-center justify-between gap-4"><p className="text-xs font-bold text-text-secondary">معلومات التحويل</p><IconButton label="إغلاق التفاصيل" icon={<X className="size-4" strokeWidth={1.75} aria-hidden="true" />} size="sm" onClick={() => setPayoutDetail(null)} /></div>
             <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-app-bg p-4 text-sm"><div><dt className="text-text-secondary">المتجر</dt><dd className="mt-1 font-bold">{payoutDetail.storeName ?? `متجر #${payoutDetail.storeId}`}</dd></div><div><dt className="text-text-secondary">المبلغ</dt><dd className="mt-1 font-bold">{money(payoutDetail.amount)}</dd></div><div><dt className="text-text-secondary">التاريخ</dt><dd className="mt-1 font-bold">{formatDateTime(payoutDetail.createdAt)}</dd></div><div><dt className="text-text-secondary">الحالة</dt><dd className="mt-1 font-bold">{isVoided(payoutDetail.status) ? "ملغى" : "تم التحويل"}</dd></div></dl>
-            {payoutDetail.orderIds && <div className="mt-5"><h3 className="mb-2 text-sm font-bold">الطلبات المشمولة ({formatNumber(payoutDetail.orderIds.length)})</h3><p className="break-words text-sm text-text-secondary">{payoutDetail.orderIds.length ? payoutDetail.orderIds.map((id) => `#${id}`).join("، ") : "لا توجد طلبات مرتبطة."}</p></div>}
+            {(payoutDetail.method || payoutDetail.accountNumber) && <div className="mt-5"><h3 className="mb-2 text-sm font-bold">انحوّل على</h3><PayoutAccountDetails account={payoutDetail as unknown as Record<string, unknown>} /></div>}
+            {(payoutDetail.reference || payoutDetail.note) && <dl className="mt-4 grid gap-2 text-sm">{payoutDetail.reference && <div><dt className="text-text-secondary">رقم المرجع</dt><dd dir="ltr" className="ltr-nums mt-0.5 font-bold text-start">{payoutDetail.reference}</dd></div>}{payoutDetail.note && <div><dt className="text-text-secondary">ملاحظة</dt><dd className="mt-0.5">{payoutDetail.note}</dd></div>}</dl>}
+            {payoutDetail.orderIds &&<div className="mt-5"><h3 className="mb-2 text-sm font-bold">الطلبات المشمولة ({formatNumber(payoutDetail.orderIds.length)})</h3><p className="break-words text-sm text-text-secondary">{payoutDetail.orderIds.length ? payoutDetail.orderIds.map((id) => `#${id}`).join("، ") : "لا توجد طلبات مرتبطة."}</p></div>}
             {payoutDetail.reason && <p className="mt-4 rounded-xl bg-surface-muted p-3 text-sm">سبب الإلغاء: {payoutDetail.reason}</p>}
         </Modal>
       )}
@@ -552,11 +567,46 @@ const PAYOUT_METHOD_LABELS: Record<string, string> = {
   PALPAY: "بال باي",
 };
 
-function accountSummary(account: Record<string, unknown>) {
+function accountFields(account: Record<string, unknown>) {
   const method = typeof account.method === "string" ? account.method : "";
-  const label = typeof account.methodLabel === "string" ? account.methodLabel : (PAYOUT_METHOD_LABELS[method] || "حساب");
-  const accountNumber = typeof account.accountNumber === "string" ? account.accountNumber : "";
-  return accountNumber ? `${label} · ${accountNumber}` : label;
+  return {
+    label: typeof account.methodLabel === "string" ? account.methodLabel : (PAYOUT_METHOD_LABELS[method] || "حساب"),
+    accountName: typeof account.accountName === "string" ? account.accountName : "",
+    accountNumber: typeof account.accountNumber === "string" ? account.accountNumber : "",
+  };
+}
+
+function accountSummary(account: Record<string, unknown>) {
+  const { label, accountName, accountNumber } = accountFields(account);
+  return [label, accountName, accountNumber].filter(Boolean).join(" · ");
+}
+
+/** تفاصيل وسيلة الاستلام زي ما كتبها التاجر بالزبط: الطريقة، اسم صاحب الحساب، والرقم مع نسخ. */
+function PayoutAccountDetails({ account, compact = false }: { account: Record<string, unknown>; compact?: boolean }) {
+  const { label, accountName, accountNumber } = accountFields(account);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      dispatchToast("error", "ما قدرنا ننسخ الرقم. انسخيه يدوياً.");
+    }
+  };
+  return (
+    <div className={`rounded-xl border border-border bg-surface ${compact ? "px-3 py-2" : "p-3"} text-start`}>
+      <p className="text-xs font-bold text-primary">{label}</p>
+      <dl className={`mt-1 grid ${compact ? "gap-0.5" : "gap-1.5"} text-xs`}>
+        <div className="flex flex-wrap items-baseline gap-x-1.5"><dt className="text-text-secondary">الاسم:</dt><dd className="font-bold text-heading">{accountName || "—"}</dd></div>
+        <div className="flex flex-wrap items-center gap-x-1.5">
+          <dt className="text-text-secondary">الرقم:</dt>
+          <dd dir="ltr" className="ltr-nums select-all font-bold text-heading">{accountNumber || "—"}</dd>
+          {accountNumber && <IconButton label={copied ? "تم النسخ" : "نسخ الرقم"} icon={copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />} size="sm" onClick={() => void copy()} />}
+        </div>
+      </dl>
+    </div>
+  );
 }
 
 /** مبلغ عرض (خصم/توصيل معفى) مع مين موّله — «—» لو صفر أو بلا كود. */

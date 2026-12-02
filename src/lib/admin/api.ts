@@ -539,6 +539,13 @@ export interface AdminPayoutRecord {
   createdAt: string;
   orderIds?: number[];
   reason?: string | null;
+  /** نسخة مجمّدة من وسيلة الاستلام وقت التحويل */
+  method?: string | null;
+  methodLabel?: string | null;
+  accountName?: string | null;
+  accountNumber?: string | null;
+  reference?: string | null;
+  note?: string | null;
 }
 
 export interface AdminSettlement {
