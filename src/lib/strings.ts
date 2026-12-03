@@ -164,6 +164,8 @@ export const t = {
       storeFilter: (name: string) => `المتجر: ${name}`,
       customerFilter: (name: string) => `الزبون: ${name}`,
       removeFilter: (label: string) => `إزالة فلتر ${label}`,
+      storeConversations: "محادثات المتجر",
+      customerConversations: "محادثاته",
       backToConversations: "رجوع للمحادثات",
       conversationNotFound: "المحادثة غير موجودة",
       startedAt: "بدأت المحادثة في",

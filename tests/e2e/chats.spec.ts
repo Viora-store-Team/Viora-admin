@@ -125,3 +125,51 @@ test("attempts tab shows store rankings and original text, and a store filters t
   await expect(page).toHaveURL("/chats/41");
   expect(requests.filter(isChatMutation)).toEqual([]);
 });
+
+
+async function serveDetails(page: Page) {
+  const owner = {
+    id: 12, name: "تاجر الياسمين", email: "merchant@example.test", phone: null,
+    emailVerified: true, isActive: true, createdAt,
+  };
+  const storeSummary = { ...store, status: "APPROVED", isActive: true };
+  const storeDetail = {
+    ...storeSummary, owner, city: null, logoUrl: null, coverUrl: null, phone: null, address: null,
+    hiddenAt: null, reviewedAt: null, reviewedBy: null, rejectionReason: null, createdAt, updatedAt: createdAt,
+    productsCount: 0, ordersCount: 0, categories: [], revenue: "0",
+  };
+  const commonUser = {
+    phone: null, avatarUrl: null, emailVerified: true, isActive: true, createdAt,
+    updatedAt: createdAt, ordersCount: 0, addressesCount: 0, hasPassword: true, linkedGoogle: false,
+  };
+
+  return serveChatApi(page, ({ path }) => {
+    if (path === "/admin/stores/7") return { json: { success: true, store: storeDetail } };
+    if (path === "/admin/users/8") return {
+      json: { success: true, user: { ...commonUser, ...customer, role: "CUSTOMER", store: null, totalSpent: "0" } },
+    };
+    if (path === "/admin/users/12") return {
+      json: { success: true, user: { ...commonUser, ...owner, role: "MERCHANT", store: storeSummary, revenue: "0" } },
+    };
+  });
+}
+
+test("store detail links to its conversations", async ({ page }) => {
+  await serveDetails(page);
+  await page.goto("/stores/7");
+  await expect(page.getByRole("heading", { name: store.name })).toBeVisible();
+  const link = page.getByRole("link", { name: "محادثات المتجر", exact: true });
+  await expect(link).toHaveAttribute("href", "/chats?storeId=7");
+});
+
+test("only the customer detail links to that user's conversations", async ({ page }) => {
+  await serveDetails(page);
+  await page.goto("/users/8");
+  await expect(page.getByRole("heading", { name: customer.name })).toBeVisible();
+  const link = page.getByRole("link", { name: "محادثاته", exact: true });
+  await expect(link).toHaveAttribute("href", "/chats?customerId=8");
+
+  await page.goto("/users/12");
+  await expect(page.getByRole("heading", { name: "تاجر الياسمين" })).toBeVisible();
+  await expect(link).toHaveCount(0);
+});

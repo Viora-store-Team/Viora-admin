@@ -2,8 +2,9 @@
 
 import { storeLocation } from "@/lib/admin/storeLocation";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Calendar, Check, CircleCheck, DollarSign, ExternalLink, Eye, EyeOff, MapPin, Package, Power, PowerOff, RotateCcw, ShieldOff, ShoppingBag, Star, StarOff, Store as StoreIcon, Tag, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Ban, Calendar, Check, CircleCheck, DollarSign, ExternalLink, Eye, EyeOff, MapPin, MessagesSquare, Package, Power, PowerOff, RotateCcw, ShieldOff, ShoppingBag, Star, StarOff, Store as StoreIcon, Tag, Trash2, TriangleAlert } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -450,7 +451,18 @@ function AdminStoreDetailPageContent() {
         </div>
       </div>
 
-      <PageHeader title={displayName} />
+      <PageHeader
+        title={displayName}
+        action={
+          <Link
+            href={`/chats?storeId=${store.id}`}
+            className="inline-flex h-12 items-center gap-2 rounded-xl border border-border bg-surface px-5 text-sm font-medium text-heading transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
+            {t.admin.chats.storeConversations}
+          </Link>
+        }
+      />
 
       <ErrorBanner message={error} />
 
