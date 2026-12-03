@@ -95,8 +95,11 @@ export default function ChatMessageBubble({
               onClick={() => onOpenImage(image.url)}
               className="group relative block max-w-full overflow-hidden rounded-xl bg-surface outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
             >
+              {/* عرض ثابت بنسبة الصورة: صورة صغيرة الأبعاد ما بتطلع نقطة، والكبيرة ما بتفلت */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image.url} alt={copy.messageImage} loading="lazy" className="max-h-64 max-w-full object-contain" />
+              <img src={image.url} alt={copy.messageImage} loading="lazy"
+                className="max-h-64 w-56 max-w-full object-cover"
+                style={image.width && image.height ? { aspectRatio: `${image.width} / ${image.height}` } : undefined} />
               <span className="absolute end-1.5 bottom-1.5 grid size-7 place-items-center rounded-md bg-surface text-heading shadow-card group-hover:text-primary">
                 <ZoomIn className="size-4" aria-hidden="true" />
               </span>
