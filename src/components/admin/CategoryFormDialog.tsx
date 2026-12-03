@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Spinner from "@/components/ui/Spinner";
+import ImageCropper from "@/components/admin/ImageCropper";
 import CategorySizesPicker, {
   EMPTY_PICKER,
   isPickerValid,
@@ -12,7 +13,7 @@ import CategorySizesPicker, {
   type PickerValue,
 } from "@/components/admin/CategorySizesPicker";
 import { uploadMany } from "@/lib/api";
-import { thumbUrl } from "@/lib/media-upload";
+import { UPLOAD_LIMITS, thumbUrl } from "@/lib/media-upload";
 import { cn } from "@/lib/cn";
 import {
   ADMIN_LIMITS,
@@ -78,6 +79,8 @@ export default function CategoryFormDialog({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  /** صورة مختارة لسا ما انقصّت — طول ما هي موجودة الحقل بيعرض أداة القص */
+  const [cropFile, setCropFile] = useState<File | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -91,6 +94,7 @@ export default function CategoryFormDialog({
     setTouched(false);
     setUploadError("");
     setIsDragging(false);
+    setCropFile(null);
     setName(mode?.kind === "edit" ? mode.node.name : "");
     setImageUrl(mode?.kind === "edit" ? (mode.node.imageUrl ?? "") : "");
     setSortOrder(mode?.kind === "edit" ? String(mode.node.sortOrder) : "");
@@ -125,16 +129,32 @@ export default function CategoryFormDialog({
 
   const invalid = nameInvalid || sizesInvalid || sortInvalid;
   const busy = loading || uploading;
+  /* الحفظ مقفول وقت القص — وإلا بينحفظ التصنيف بالصورة القديمة */
+  const cropping = cropFile !== null;
 
-  /** رفع الصورة مباشرة بتذكرة موقّعة (uploadMany) */
-  const pickFile = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+  /**
+   * الصورة المختارة بتروح لأداة القص أول. الحجم ما بنفحصه هون: الناتج
+   * مربّع أقصاه 1024 بكسل، فصورة كاميرا كبيرة بتنرفع عادي بعد القص.
+   */
+  const pickFile = (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file) return;
+    if (!UPLOAD_LIMITS.types.includes(file.type as (typeof UPLOAD_LIMITS.types)[number])) {
+      setUploadError(t.admin.categories.imageTypeInvalid);
+      return;
+    }
+    setUploadError("");
+    setCropFile(file);
+  };
 
+  /** رفع الجزء المقصوص مباشرة بتذكرة موقّعة (uploadMany) */
+  const uploadCropped = async (file: File) => {
     setUploading(true);
     setUploadError("");
 
-    const result = await uploadMany([files[0]]);
+    const result = await uploadMany([file]);
     setUploading(false);
+    setCropFile(null);
 
     if (result.urls[0]) {
       setImageUrl(result.urls[0]);
@@ -146,7 +166,7 @@ export default function CategoryFormDialog({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (busy) return;
+    if (busy || cropping) return;
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       pickFile(e.dataTransfer.files);
     }
@@ -161,7 +181,7 @@ export default function CategoryFormDialog({
 
   const submit = () => {
     setTouched(true);
-    if (invalid) return;
+    if (invalid || cropping) return;
 
     const sortValue = sortTrimmed === "" ? undefined : sortNumber;
 
@@ -192,7 +212,14 @@ export default function CategoryFormDialog({
   // الـslug ثابت بعد الإنشاء — بينعرض بالتعديل عشان ما يتفاجأ
   // المشرف إنه ما تغيّر مع إعادة التسمية.
   return (
-    <Modal open={true} onClose={() => { if (!busy) onCancel(); }} closeOnBackdrop={!busy}
+    <Modal open={true}
+      onClose={() => {
+        if (busy) return;
+        // Escape وقت القص بيلغي القص بس، مش الحوار كله
+        if (cropping) setCropFile(null);
+        else onCancel();
+      }}
+      closeOnBackdrop={!busy && !cropping}
       title={title} labelledById="category-dialog-title"
       description={mode.kind === "child"
         ? <p className="mt-1 text-sm text-text-secondary">{mode.parentName}</p>
@@ -208,7 +235,7 @@ export default function CategoryFormDialog({
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             {t.common.cancel}
           </Button>
-          <Button onClick={submit} disabled={busy || (touched && invalid)}>
+          <Button onClick={submit} disabled={busy || cropping || (touched && invalid)}>
             {busy ? t.common.saving : t.common.save}
           </Button>
         </>
@@ -241,11 +268,22 @@ export default function CategoryFormDialog({
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 disabled={busy}
-                onChange={(e) => pickFile(e.target.files)}
+                onChange={(e) => {
+                  pickFile(e.target.files);
+                  // نفس الملف مرة ثانية لازم يفتح القص من جديد
+                  e.target.value = "";
+                }}
                 className="hidden text-sm text-text-secondary file:me-3 file:h-10 file:cursor-pointer file:rounded-xl file:border-0 file:bg-primary-soft file:px-4 file:text-sm file:font-medium file:text-primary hover:file:bg-primary-subtle"
               />
 
-              {imageUrl ? (
+              {cropFile ? (
+                <ImageCropper
+                  file={cropFile}
+                  busy={uploading}
+                  onCancel={() => setCropFile(null)}
+                  onConfirm={uploadCropped}
+                />
+              ) : imageUrl ? (
                 <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-muted/40 p-2.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
